@@ -1,10 +1,19 @@
 @import 'tailwindcss';
 
+@theme {
+  --color-ink: #152e3c;
+  --color-accent: #07596a;
+  --color-surface: #f6f8f5;
+  --color-line: #bdcdc8;
+  --color-tint: #e1ede6;
+}
+
 @layer base {
   body {
-    margin: 0;
-    background: #fafafa;
-    color: #171717;
-    font-family: Arial, Helvetica, sans-serif;
+    @apply bg-surface text-ink font-sans text-base leading-relaxed;
+  }
+
+  :focus-visible {
+    @apply outline-3 outline-offset-3 outline-orange-800;
   }
 }

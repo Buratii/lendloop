@@ -197,9 +197,8 @@ Only keys designed for the browser use a `NEXT_PUBLIC_` prefix. Never expose HMA
 
 ```text
 src/app/                 App Router routes and layouts
-src/components/          Shared UI and forms
-src/features/            Tools, loans, admin, automation views
-src/lib/                 Client utilities and formatting
+src/features/            Domain pages, components, hooks and integrations
+src/features/shared/     UI and hooks used by several domains
 convex/schema.ts         Collections and indexes
 convex/auth.config.ts    Clerk issuer configuration
 convex/users.ts          Profile and role queries

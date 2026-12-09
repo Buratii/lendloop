@@ -12,18 +12,26 @@
     "format:check": "prettier --check .",
     "typecheck": "next typegen && tsc --noEmit",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@clerk/nextjs": "7.12.2",
+    "@js-temporal/polyfill": "0.5.1",
+    "convex": "1.51.1",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@edge-runtime/vm": "5.0.0",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "convex-test": "0.0.76",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.1",
     "eslint-config-prettier": "10.1.9",
@@ -31,7 +39,8 @@
     "lint-staged": "17.7.0",
     "prettier": "3.10.2",
     "tailwindcss": "4.3.3",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
   },
   "packageManager": "pnpm@12.26.0",
   "description": "A neighborhood tool-lending board with reliable n8n automations.",

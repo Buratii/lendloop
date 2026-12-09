@@ -27,13 +27,22 @@ The foundation task sets up tooling only. No domain workflow is considered imple
 - The official BMad Method is available locally, with configuration and planning locations documented.
 - No authentication, domain schema, lending operations, or exported automation workflows are prematurely implemented.
 
-## Conventions
+## Feature architecture conventions
+
+- Organize application code by business domain under `src/features/`.
+- Reserve `src/app/` for Next.js routing and framework conventions such as layouts, loading states, error boundaries, and route handlers. Keep route entry points thin and delegate rendering to the corresponding feature.
+- Colocate components, hooks, API integrations, types, and utilities with the feature that owns them.
+- Use `src/features/shared/` only for reusable, domain-agnostic code.
+- Use descriptive kebab-case file names. Use the `-page.tsx` suffix for feature page components and the Next.js `page.tsx` convention for route entry points.
+- Keep dependencies acyclic, favor concrete implementations, and create directories as the code needs them.
+- Enforce authorization and business rules in Convex functions. Derive identity from verified authentication and enforce permissions and state transitions at the backend boundary. Frontend components and middleware can guide navigation and display available actions.
+
+## General conventions
 
 - Use English identifiers, UI copy, comments, and technical documentation.
 - Prefer Server Components by default; introduce client boundaries where interaction requires them.
-- Keep authorization and loan transitions in Convex functions, with identity derived from verified authentication.
 - Keep integration secrets server-side and exclude local environment files from Git.
 - Use explicit projections for public data and validate external inputs.
-- Avoid speculative abstractions, unused directories, and tests that only mirror implementation details.
+- Test observable behavior and business rules.
 
-The initial CI has no test step because application behavior does not exist yet. Introduce domain/security tests with backend stories and browser tests with real user flows; do not substitute an empty passing test command.
+CI runs domain and authorization tests with the quality checks and production build. Exercise the live Clerk sign-in separately using the setup in the README.

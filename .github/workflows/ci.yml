@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Quality checks and production build
+    name: Quality checks, production build, and browser tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -32,4 +32,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e

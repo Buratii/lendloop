@@ -40,6 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Local Convex deployment state
+/.convex/
+
 # Local tooling and integration artifacts
 coverage/
 playwright-report/
@@ -52,6 +55,7 @@ test-results/
 
 # BMad skills are restored from skills-lock.json.
 /.agents/
+/.claude/skills/
 
 # Keep shared BMad configuration and customizations; regenerate its runtime.
 /_bmad/*

@@ -9,6 +9,7 @@ next-env.d.ts
 pnpm-lock.yaml
 skills-lock.json
 .agents/
+.claude/skills/
 _bmad/
 _bmad-output/
 convex/_generated/
