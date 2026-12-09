@@ -1,0 +1,181 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Establish a verified neighbor profile"
+description = "A signed-in neighbor opens the board with a Clerk identity validated by Convex."
+verify = "Sign in twice and observe one ordinary profile. Anonymous calls to protected functions fail and submitted role or owner fields cannot elevate access."
+covers = ["CAP-1"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-9"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = []
+refine = false
+risk = "medium"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Discover tools and manage listings"
+description = "A lender creates and edits their own tool while visitors see available names and categories."
+verify = "Create and edit a listing with name, category, condition and description in My listings. Reject invalid fields and edits by another user. Check exact public keys, the Clerk CTA, authenticated category filtering and the empty state."
+covers = ["CAP-1"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [1]
+refine = false
+risk = "medium"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Request an inclusive date range"
+description = "A borrower requests dates and both participants see the pending request in their respective views."
+verify = "Reject self-borrow, archived tools, past or reversed dates and capacity violations. Accept a same-day request, retain one record on retry and keep pending dates available. Commit the request and lender event atomically."
+covers = ["CAP-2"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-3", "INV-7"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [2]
+refine = false
+risk = "medium"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Resolve pending requests without overlapping reservations"
+description = "The tool owner approves or declines from Incoming requests."
+verify = "Race two overlapping approvals. Exactly one succeeds and the other pending request records a conflict reason. Approve adjacent non-overlapping dates. Reject an expired request or an approval while an earlier loan is overdue. Each state change creates one borrower event."
+covers = ["CAP-2"]
+okrs = ["OKR-1"]
+invariants = ["INV-3", "INV-5", "INV-7"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [3]
+refine = false
+risk = "medium"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Confirm returns and archive listings"
+description = "The owner confirms a return or archives a listing while preserving loan history."
+verify = "Reject return before the start date and by anyone except the owner. Repeated return emits one event. Archive a listing with pending and approved loans: remove it from discovery, cancel and notify pending borrowers and preserve the approved loan for return."
+covers = ["CAP-1", "CAP-2"]
+okrs = ["OKR-1"]
+invariants = ["INV-3", "INV-6", "INV-12"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [4]
+refine = false
+risk = "medium"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Moderate the neighborhood board"
+description = "An internally provisioned admin can inspect all loans, archive listings and manage Trusted Lender."
+verify = "Exercise all three actions as admin and deny each cross-owner operation as an ordinary user. Verify audit records and badge display. A trusted account has ordinary user permissions."
+covers = ["CAP-3"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-4", "INV-12"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [5]
+refine = false
+risk = "medium"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Verify identity, projections and authorization"
+description = "Protected operations enforce identity and expose only fields authorized for the viewer."
+verify = "Run direct backend checks for anonymous, borrower, owner, unrelated user and admin. Check invalid identity, cross-owner IDs, role fields and public projections. Record and fix discrepancies with regression tests."
+covers = ["CAP-1", "CAP-2", "CAP-3"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-6", "INV-9"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [6]
+refine = false
+risk = "high"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Verify reservation races and bounded operations"
+description = "Concurrent operations preserve reservations and stay within documented bounds."
+verify = "Run approval against approval and archive against request at the 50-pending boundary. Verify one consistent outcome, no orphan events, bounded pagination and deterministic local-midnight behavior."
+covers = ["CAP-2"]
+okrs = ["OKR-1"]
+invariants = ["INV-5", "INV-7", "INV-12"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [7]
+refine = false
+risk = "high"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Authenticate workflow traffic and claim deliveries"
+description = "Convex and n8n authenticate requests in both directions before processing events."
+verify = "Round-trip one signed event through HTTPS ingress and a signed claim. Reject changed bytes, expired timestamps and reused nonces. Verify concurrent claims yield a single lease and exported JSON contains no credentials."
+covers = ["CAP-4"]
+okrs = ["OKR-2"]
+invariants = ["INV-8", "INV-9", "INV-10"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [8]
+refine = false
+risk = "high"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Deliver request and status notifications"
+description = "n8n delivers committed events to the intended recipient through email or the local mock sink."
+verify = "Verify creation, approval, decline, conflict, archive cancellation and return routing. Drop the response after mock delivery and retry with one stored delivery. Demonstrate real email, missing-address failure and an uncertain SMTP outcome with no automatic resend."
+covers = ["CAP-4"]
+okrs = ["OKR-2"]
+invariants = ["INV-8", "INV-10", "INV-11"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [9]
+refine = false
+risk = "high"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Send daily overdue reminders and expose failed runs"
+description = "The scheduled workflow delivers eligible reminders and the shared error workflow records failures."
+verify = "Run two daily executions for one overdue loan and observe one reminder. Return before prepare and observe a skip. Exercise retry exhaustion, lost write-back and stale heartbeat; verify safe failure details and run counts."
+covers = ["CAP-5"]
+okrs = ["OKR-2"]
+invariants = ["INV-7", "INV-8", "INV-10", "INV-11"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [10]
+refine = false
+risk = "high"
+
+[[entry]]
+id = 12
+type = "story"
+title = "Refine responsive lending journeys and loan activity"
+description = "Participants follow the complete lending flow and inspect recent notification and reminder outcomes."
+verify = "Walk the catalog, listing, request, incoming and admin views on narrow and desktop screens using the keyboard. Verify focus, labels, empty/loading/denied/conflict/retry states and timestamped loan activity. Deny access to an unrelated user."
+covers = ["CAP-1", "CAP-2", "CAP-3", "CAP-4", "CAP-5"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-11"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [11]
+refine = false
+risk = "medium"
+
+[[entry]]
+id = 13
+type = "story"
+title = "Reproduce the complete delivery from a clean checkout"
+description = "A second evaluator installs the app, imports all workflows and reproduces the demonstration."
+verify = "Follow only the README with fresh credentials. Import and activate all three exports, run checks, integrated tests, build and final security checks. Demonstrate two users plus admin, real email, overdue and recovery. Include the env inventory, production changes and demo script."
+covers = ["CAP-1", "CAP-2", "CAP-3", "CAP-4", "CAP-5"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-8", "INV-9", "INV-10", "INV-11"]
+context = ["docs/system-design.md", "_bmad-output/initiative-lendloop/prd-lendloop/prd-lendloop.md"]
+after = [12]
+refine = false
+risk = "medium"
