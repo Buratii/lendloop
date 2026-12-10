@@ -8,6 +8,11 @@
  * @module
  */
 
+import type * as automation_claims from "../automation/claims.js";
+import type * as automation_dispatch from "../automation/dispatch.js";
+import type * as automation_signatures from "../automation/signatures.js";
+import type * as crons from "../crons.js";
+import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_dates from "../lib/dates.js";
 import type * as lib_fields from "../lib/fields.js";
@@ -24,6 +29,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "automation/claims": typeof automation_claims;
+  "automation/dispatch": typeof automation_dispatch;
+  "automation/signatures": typeof automation_signatures;
+  crons: typeof crons;
+  http: typeof http;
   "lib/auth": typeof lib_auth;
   "lib/dates": typeof lib_dates;
   "lib/fields": typeof lib_fields;

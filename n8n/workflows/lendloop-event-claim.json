@@ -1,0 +1,202 @@
+{
+  "id": "LendLoopEventClaim",
+  "name": "LendLoop Event Claim",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-events",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [0, 0],
+      "id": "27ffb496-17d7-4f94-98f9-9f3df42d76b3",
+      "name": "Receive LendLoop Event",
+      "webhookId": "ac157d5b-23d3-4414-a3ba-ca59ae6969ca"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst eventTarget = '/webhook/lendloop-events';\nconst claimTarget = '/integrations/v1/claim';\nconst maxBodyBytes = 16 * 1024;\nconst item = $input.first();\nconst { headers, query } = item.json;\n\nfunction reject(statusCode, error) {\n  return [{ json: { statusCode, response: { error } } }];\n}\n\nfunction mac(secret, timestamp, nonce, target, bytes) {\n  const digest = crypto.createHash('sha256').update(bytes).digest('hex');\n  const message = ['1', timestamp, nonce, 'POST', target, digest].join('\\n');\n  return crypto.createHmac('sha256', secret).update(message, 'utf8').digest();\n}\n\nconst keyPattern = /^[a-zA-Z0-9_-]{1,64}$/;\nfunction validKey(keyId, secret) {\n  return typeof keyId === 'string' && keyPattern.test(keyId) &&\n    typeof secret === 'string' && Buffer.byteLength(secret, 'utf8') >= 32;\n}\n\nconst keyId = headers['x-ll-key-id'];\nconst timestampHeader = headers['x-ll-timestamp'];\nconst nonce = headers['x-ll-nonce'];\nconst signature = headers['x-ll-signature'];\nconst now = Date.now();\nconst timestamp = Number(timestampHeader);\nif (\n  headers['x-ll-version'] !== '1' ||\n  typeof keyId !== 'string' || !keyPattern.test(keyId) ||\n  typeof timestampHeader !== 'string' || !/^[1-9][0-9]{0,11}$/.test(timestampHeader) ||\n  Math.abs(timestamp * 1000 - now) > 300_000 ||\n  typeof nonce !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(nonce) ||\n  typeof signature !== 'string' || !/^[0-9a-f]{64}$/.test(signature) ||\n  Object.keys(query ?? {}).length !== 0\n) {\n  return reject(401, 'invalid_signature');\n}\n\nconst incomingKeyId = $env.CONVEX_TO_N8N_HMAC_KEY_ID;\nconst incomingSecret = $env.CONVEX_TO_N8N_HMAC_SECRET;\nif (!validKey(incomingKeyId, incomingSecret)) return reject(503, 'integration_unavailable');\nif (keyId !== incomingKeyId) return reject(401, 'invalid_signature');\n\n// The Webhook node's raw body option supplies inline base64 in 3.4.5.\nconst encoded = item.binary?.data?.data;\nif (typeof encoded !== 'string') return reject(400, 'invalid_event');\nif (encoded.length > 4 * Math.ceil(maxBodyBytes / 3)) return reject(413, 'body_too_large');\nconst body = Buffer.from(encoded, 'base64');\nif (body.length > maxBodyBytes) return reject(413, 'body_too_large');\nif (!crypto.timingSafeEqual(Buffer.from(signature, 'hex'), mac(incomingSecret, timestampHeader, nonce, eventTarget, body))) {\n  return reject(401, 'invalid_signature');\n}\nif (\n  headers['content-type'] !== 'application/octet-stream' ||\n  (headers['content-encoding'] !== undefined && headers['content-encoding'] !== 'identity')\n) {\n  return reject(400, 'invalid_event');\n}\n\nlet event;\ntry {\n  const json = body.toString('utf8');\n  if (!Buffer.from(json, 'utf8').equals(body)) return reject(400, 'invalid_event');\n  event = JSON.parse(json);\n} catch {\n  return reject(400, 'invalid_event');\n}\n\nfunction hasKeys(value, keys) {\n  return value && typeof value === 'object' && !Array.isArray(value) &&\n    Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));\n}\n\nfunction validId(value) {\n  return typeof value === 'string' && value.length > 0 && value.length <= 256;\n}\n\nfunction validDate(value) {\n  return typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value);\n}\n\nif (\n  !hasKeys(event, ['schemaVersion', 'eventId', 'loanId', 'loanVersion', 'type', 'recipientId', 'template', 'parameters']) ||\n  event.schemaVersion !== 1 ||\n  !validId(event.eventId) || !validId(event.loanId) || !validId(event.recipientId) ||\n  !Number.isSafeInteger(event.loanVersion) || event.loanVersion < 1 ||\n  !['pending', 'approved', 'declined', 'cancelled', 'returned'].includes(event.type) ||\n  event.template !== event.type ||\n  !hasKeys(event.parameters, ['toolName', 'startDate', 'endDate']) ||\n  typeof event.parameters.toolName !== 'string' ||\n  !validDate(event.parameters.startDate) || !validDate(event.parameters.endDate)\n) {\n  return reject(400, 'invalid_event');\n}\n\nconst claimKeyId = $env.N8N_TO_CONVEX_HMAC_KEY_ID;\nconst claimSecret = $env.N8N_TO_CONVEX_HMAC_SECRET;\nconst origin = $env.CONVEX_SITE_URL;\nif (\n  !validKey(claimKeyId, claimSecret) || claimSecret === incomingSecret ||\n  typeof origin !== 'string' || !/^https:\\/\\/[a-z0-9.-]+(?::[0-9]{1,5})?\\/?$/i.test(origin)\n) {\n  return reject(503, 'integration_unavailable');\n}\n\nconst claimBody = JSON.stringify({ eventId: event.eventId, recipientId: event.recipientId, template: event.template, ingressReceipt: { keyId, timestamp, nonce } });\nconst claimTimestamp = String(Math.floor(Date.now() / 1000));\nconst claimNonce = crypto.randomUUID();\nreturn [{\n  json: {\n    claimUrl: origin.replace(/\\/$/, '') + claimTarget,\n    claimBody,\n    claimHeaders: {\n      'X-LL-Version': '1',\n      'X-LL-Key-Id': claimKeyId,\n      'X-LL-Timestamp': claimTimestamp,\n      'X-LL-Nonce': claimNonce,\n      'X-LL-Signature': mac(claimSecret, claimTimestamp, claimNonce, claimTarget, Buffer.from(claimBody, 'utf8')).toString('hex'),\n    },\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0],
+      "id": "f7f38a6e-d8a4-428f-9637-51332fe934bd",
+      "name": "Verify Event and Sign Claim"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9d253f43-a8ca-4397-adfb-0ed3c3fa2b6e",
+              "leftValue": "={{ Boolean($json.claimUrl) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [480, 0],
+      "id": "889c5d6f-ee46-48e0-ab19-4e56b6e76393",
+      "name": "Claim Prepared?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.claimUrl }}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($json.claimHeaders) }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.claimBody }}",
+        "options": {
+          "timeout": 8000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, -96],
+      "id": "702402e6-dda7-4191-8134-93876484a9b9",
+      "name": "Claim Delivery in Convex",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { statusCode, body } = $input.first().json;\nconst validBody = body && typeof body === 'object' && !Array.isArray(body);\n\nfunction response(statusCode, response) {\n  return [{ json: { statusCode, response } }];\n}\n\nif (validBody) {\n  const fields = Object.keys(body);\n  if (statusCode === 409 && fields.length === 1 && body.error === 'replayed_request') {\n    return response(409, { error: 'replayed_request' });\n  }\n  if (statusCode === 401 && fields.length === 1 && body.error === 'expired_request') {\n    return response(401, { error: 'expired_request' });\n  }\n  if (statusCode === 200) {\n    if (\n      fields.length === 4 && body.status === 'granted' &&\n      typeof body.deliveryKey === 'string' && body.deliveryKey.length > 0 &&\n      typeof body.leaseToken === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(body.leaseToken) &&\n      Number.isSafeInteger(body.expiresAt) && body.expiresAt > 0\n    ) {\n      return response(200, { status: 'granted' });\n    }\n    if (fields.length === 1 && ['busy', 'complete', 'ineligible'].includes(body.status)) {\n      return response(200, { status: body.status });\n    }\n  }\n}\nreturn response(502, { error: 'claim_failed' });"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, -96],
+      "id": "423dfdaa-1cca-4e2a-add1-fca4b010bb98",
+      "name": "Validate Claim Outcome"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.response) }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [1200, 0],
+      "id": "fedfdaef-5159-4089-999c-6c18ba4b3da4",
+      "name": "Send Outcome"
+    }
+  ],
+  "connections": {
+    "Receive LendLoop Event": {
+      "main": [
+        [
+          {
+            "node": "Verify Event and Sign Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Event and Sign Claim": {
+      "main": [
+        [
+          {
+            "node": "Claim Prepared?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Prepared?": {
+      "main": [
+        [
+          {
+            "node": "Claim Delivery in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Delivery in Convex": {
+      "main": [
+        [
+          {
+            "node": "Validate Claim Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Claim Outcome": {
+      "main": [
+        [
+          {
+            "node": "Send Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {}
+}

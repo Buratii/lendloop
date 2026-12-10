@@ -6,7 +6,7 @@ A neighborhood tool-lending board built with Next.js, Clerk, Convex, and n8n.
 
 ## Current status
 
-The lending core covers verified profiles, listings, date-range requests, approval, return and moderation. Convex records notification events with loan changes. The delivery plan schedules n8n dispatch, email and overdue reminders for stage 4.
+The lending core covers verified profiles, listings, date-range requests, approval, return and moderation. Convex records notification events with loan changes. The first n8n workflow verifies signed dispatches and claims a delivery lease. Email delivery and overdue reminders follow in stage 4.
 
 ## Local development
 
@@ -51,6 +51,10 @@ On Linux, add `--with-deps` to the install command if Chromium reports missing s
 
 Once the Clerk and Convex development services are configured, run `E2E_LIVE=1 pnpm test:e2e` to check the Clerk form and the redirect from the protected catalog. The live suite expects email sign-in to be enabled and exercises the signed-out path.
 
+## n8n integration
+
+The first workflow verifies a signed outbox event and claims it for processing. See the [n8n setup and dispatch instructions](n8n/README.md).
+
 ## Commands
 
 | Command         | Purpose                                        |
@@ -70,7 +74,7 @@ ESLint uses Next.js Core Web Vitals and TypeScript rules. Prettier handles forma
 
 `src/app` contains the Next.js entry points. Routes delegate to feature modules for tools, loans, authentication and moderation under `src/features`. See the [feature architecture conventions](docs/development.md#feature-architecture-conventions) for naming, module boundaries and shared code.
 
-Use Tailwind utilities in components. `src/app/globals.css` contains the Tailwind import, shared theme, and application-wide defaults. Convex owns authorization and lending rules under `convex/`. Exported workflows will live under `n8n/workflows/`.
+Use Tailwind utilities in components. `src/app/globals.css` contains the Tailwind import, shared theme, and application-wide defaults. Convex owns authorization and lending rules under `convex/`. Exported workflows live under `n8n/workflows/`.
 
 ## Development process
 

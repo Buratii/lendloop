@@ -50,13 +50,23 @@ export default defineSchema({
     type: status,
     recipientId: v.id('users'),
     payloadVersion: v.number(),
-    status: v.literal('pending'),
+    status: v.union(v.literal('pending'), v.literal('processing'), v.literal('succeeded')),
+    leaseToken: v.optional(v.string()),
+    leaseUntil: v.optional(v.number()),
     attempts: v.number(),
     nextAttemptAt: v.number(),
   })
     .index('event', ['eventId'])
     .index('pending', ['status', 'nextAttemptAt'])
     .index('loan', ['loanId']),
+  integrationReceipts: defineTable({
+    direction: v.union(v.literal('workflow'), v.literal('dispatch')),
+    keyId: v.string(),
+    nonce: v.string(),
+    expiresAt: v.number(),
+  })
+    .index('by_direction_keyId_nonce', ['direction', 'keyId', 'nonce'])
+    .index('by_expiresAt', ['expiresAt']),
   auditEntries: defineTable({
     actorId: v.optional(v.id('users')),
     action: v.string(),
